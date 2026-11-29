@@ -14,7 +14,6 @@ def tokenize_chunks(chunks, query):
         if token in vocab
     ]
     encoded_chunks = tokenized.ids
-
     return query_tokens, encoded_chunks
 
 def build_tf(query, chunks):

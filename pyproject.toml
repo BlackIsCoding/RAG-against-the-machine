@@ -1,23 +1,17 @@
-#    "python-fire>=0.1.0",
-#    "torch>=2.14.0",
-#    "transformers>=5.16.1",
-
 [project]
-name = "rag"
+name = "understood-rag"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.14"
 dependencies = [
-    "bm25s>=0.3.11",
-    "chromadb>=1.5.9",
-    "fire>=0.7.1",
-    "langchain-text-splitters>=1.1.2",
-    "mypy>=2.3.1",
-    "numpy<2",
-    "onnxruntime<=1.17.1",
-    "pydantic>=2.13.5",
+    "bm25s>=0.3.17",
     "pystemmer>=3.1.0",
-    "sentence-transformers>=6.1.0",
-    "stemmer>=0.0.4",
 ]
+
+[project.scripts]
+understood-rag = "understood_rag:main"
+
+[build-system]
+requires = ["uv_build>=0.12.11,<0.13.0"]
+build-backend = "uv_build"
