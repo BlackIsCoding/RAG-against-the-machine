@@ -1,13 +1,14 @@
 import Stemmer
 import bm25s
 import math
-
+import pathlib
+import json
 
 class Indexer():
-    def __init__(self, chunks, save_path):
+    def __init__(self, chunks, chunks_infos):
         self.chunks = chunks
+        self.saved_chunks = chunks_infos
         self.words_stats = self.tokenize_chunks()
-        self.save_path = save_path
 
     def reconstruct_chunks(self, tokenized):
         id_to_word = {v: k for k, v in tokenized.vocab.items()}
@@ -60,15 +61,27 @@ class Indexer():
         for chunk in self.chunks:
             lenght += len(chunk)
         avgdl = lenght / len(self.chunks) if len(self.chunks) else 0
+
+        document_lengths = []
+        for chunk in self.chunks:
+            document_lengths.append(len(chunk))
+
+        stats["document_lengths"] = document_lengths
         stats['average_lenght'] = avgdl
         stats['total_documents'] = len(self.chunks)
+        self.words_stats = stats
         return stats
 
     def save_index(self):
-        pass
+        save_paths = ["data/processed/chunks.json", "data/processed/index.json"]
+        
+        for path in save_paths:
 
-
-
-
-i = Indexer(['wow man greaat john', ' this john', "The players are playing football"])
-print(i.average_length())
+            if path.endswith('chunks.json'):
+                pathh = pathlib.Path(path)
+                pathh.parent.mkdir(parents=True, exist_ok=True)
+                with open(path, 'w') as f:
+                    json.dump(self.saved_chunks, f, indent=4)
+            else:
+                with open(path, 'w') as f:
+                    json.dump(self.words_stats, f, indent=4)

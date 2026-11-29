@@ -18,7 +18,7 @@ class Chunker():
             chunk = MinimalSource(file_path=file_path,
                                   first_character_index=start,
                                   last_character_index=start + len(text))
-            chunks.append({"chunk_infos": chunk, "text": text})
+            chunks.append({"chunk_infos": chunk.model_dump(), "text": text})
             start += max_size - overlap
         return chunks
 
