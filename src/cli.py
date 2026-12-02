@@ -5,6 +5,7 @@ from .retrieve import Retrieve
 from .datamodels import MinimalSearchResults, StudentSearchResults
 import pathlib
 import json
+import time
 
 
 class CLI():
@@ -14,9 +15,10 @@ class CLI():
         ingester = Ingester("./data/raw/vllm-0.10.1")
         files = ingester.find_files()
         chunker = Chunker(files, max_chunk_size)
-        docs_chunks = chunker.chunk_docs()
+        docs_chunks = chunker.chunk_docs() + chunker.chunk_py()
         texts = [text['text'] for text in docs_chunks]
         indexer = Indexer(texts, docs_chunks)
+        start = time.perf_counter()
         indexer.average_length()
         indexer.save_index()
 

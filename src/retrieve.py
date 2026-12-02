@@ -3,6 +3,8 @@ import Stemmer
 import bm25s
 
 class Retrieve():
+    def __init__(self):
+        self.index = self.load_index()
 
     @staticmethod
     def load_index():
@@ -25,9 +27,9 @@ class Retrieve():
 
     def lexical_search(self, query: str, k: int):
         en_stem = Stemmer.Stemmer("english")
-        tokenized_query = bm25s.tokenize(query, en_stem)
+        tokenized_query = bm25s.tokenize(query, stemmer=en_stem)
         query_words = list(set(tokenized_query.vocab))
-        index_save, _ = self.load_index()
+        index_save, _ = self.index
 
         scores = {}
 
@@ -56,7 +58,7 @@ class Retrieve():
 
     def return_chunks(self, query, k):
         topk_chunks = self.lexical_search(query, k)
-        saved_chunks = self.load_index()[1]
+        saved_chunks = self.index[1]
         strings = []
         
         for id in topk_chunks:

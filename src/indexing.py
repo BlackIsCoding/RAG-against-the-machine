@@ -3,6 +3,7 @@ import bm25s
 import math
 import pathlib
 import json
+import time
 
 class Indexer():
     def __init__(self, chunks, chunks_infos):
@@ -32,27 +33,33 @@ class Indexer():
             words_stats[word] = {"df":0, "apperance": []}
         return words_stats
 
-    def count_df(self):
-        initial_stats = self.words_stats
-        for word in initial_stats:
-            initial_stats[word]['df'] = sum(word in chunk for chunk in self.chunks)
-        return initial_stats
 
-    def count_tf(self):
-        initial_stats = self.count_df()
-        for word in initial_stats:
-            if initial_stats[word]['df'] > 0:
-                for i, chunk in enumerate(self.chunks):
-                    if word in chunk:
-                        initial_stats[word]['apperance'].append({"chunk": i, 
-                                                                 "tf":chunk.count(word)})
-        return initial_stats
+    def count_tf_df(self):
+        stats = self.words_stats
+
+        for i, chunk in enumerate(self.chunks):
+            word_counts = {}
+
+            for word in chunk:
+                word_counts[word] = word_counts.get(word, 0) + 1
+
+            for word, tf in word_counts.items():
+                stats[word]["df"] += 1
+                stats[word]["apperance"].append({
+                    "chunk": i,
+                    "tf": tf
+                })
+
+        print("tf and df done")
+        return stats
+
 
     def count_idf(self):
-        stats = self.count_tf()
+        stats = self.count_tf_df()
         for word in stats:
             df = stats[word]['df']
             stats[word]['idf'] = math.log(1 + (len(self.chunks) - df + 0.5) / (df + 0.5))
+        print("idf done")
         return stats
 
     def average_length(self):
