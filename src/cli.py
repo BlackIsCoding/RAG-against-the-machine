@@ -3,6 +3,7 @@ from .chunking import Chunker
 from .indexing import Indexer
 from .retrieve import Retrieve
 from .eval import Eval
+from .generate import Answer
 from .datamodels import MinimalSearchResults, StudentSearchResults
 import pathlib
 import json
@@ -10,6 +11,8 @@ import time
 
 
 class CLI():
+    def __init__(self):
+        self.search_file = None
 
     @staticmethod
     def index(max_chunk_size: int = 2000) -> None:
@@ -58,11 +61,50 @@ class CLI():
         with open(save_directory, "w") as f:
             json.dump(final_results.model_dump(), f, indent=4)
 
-    @staticmethod
-    def evaluate(student_search_results_path, dataset_path):
+    def evaluate(self, student_search_results_path, dataset_path):
+        self.search_file = student_search_results_path
         with open(student_search_results_path) as f:
             search_output = json.load(f)
         with open(dataset_path) as f:
             ground_truth = json.load(f)
         eval = Eval()
         print(f"Recall5 -> {eval.evaluate(search_output, ground_truth):.2f}%")
+
+
+    def answer(self, query, k):
+        retriever = Retrieve()
+        chunks_text = retriever.return_chunks_text(query, k)
+        texts = [chunk['text'] for chunk in chunks_text]
+        if not texts:
+            print("no informations found")
+            exit(1)
+
+        generator = Answer()
+        print(generator.generate_answer(query, texts))
+
+    @staticmethod
+    def answer_dataset(student_search_results_path, save_directory):
+        with open(student_search_results_path) as f:
+            search_output = json.load(f)
+        k = search_output['k']
+        search_output = search_output['search_results']
+        retriever = Retrieve()
+        generator = Answer()
+        answer_to_dump = {"search_results": [], "k": k}
+
+        for question_result in search_output:
+            question = question_result['question']
+            chunks_text = retriever.return_chunks_text(question, k)
+            texts = [chunk['text'] for chunk in chunks_text]
+            if not texts:
+                answer = "No informations provided"
+            else:
+                answer = generator.generate_answer(question, texts)
+            question_result['answer'] = answer
+            answer_to_dump['search_results'].append(question_result)
+
+        save_directory = save_directory + '/answers.json'
+        save = pathlib.Path(save_directory)
+        save.parent.mkdir(parents=True, exist_ok=True)
+        with open(save_directory, 'w') as f:
+            json.dump(answer_to_dump, f)

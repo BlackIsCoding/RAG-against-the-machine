@@ -71,3 +71,21 @@ class Retrieve():
             })
         
         return strings
+
+    def return_chunks_text(self, query, k):
+        topk_chunks = self.lexical_search(query, k)
+        saved_chunks = self.index[1]
+        strings = []
+        
+        for id in topk_chunks:
+            chunk_path = saved_chunks[id]['chunk_infos']['file_path']
+            first_char, last_char = saved_chunks[id]['chunk_infos']['first_character_index'], saved_chunks[id]['chunk_infos']['last_character_index']
+            text = saved_chunks[id]['text']
+            strings.append({
+                "file_path": chunk_path,
+                "first_character_index": first_char,
+                "last_character_index": last_char,
+                "text": text
+            })
+        
+        return strings
