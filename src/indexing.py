@@ -3,13 +3,14 @@ import bm25s
 import math
 import pathlib
 import json
-import time
+import hashlib
 
 class Indexer():
-    def __init__(self, chunks, chunks_infos):
+    def __init__(self, chunks, chunks_infos, max_size):
         self.chunks = chunks
         self.saved_chunks = chunks_infos
         self.words_stats = self.tokenize_chunks()
+        self.max_size = max_size
 
     def reconstruct_chunks(self, tokenized):
         id_to_word = {v: k for k, v in tokenized.vocab.items()}
@@ -78,15 +79,50 @@ class Indexer():
         return stats
 
     def save_index(self):
-        save_paths = ["data/processed/chunks.json", "data/processed/index.json"]
-        
-        for path in save_paths:
+        if self.corpus_changed():
+            print("first run or index changed")
+            self.average_length()
 
-            if path.endswith('chunks.json'):
-                pathh = pathlib.Path(path)
-                pathh.parent.mkdir(parents=True, exist_ok=True)
-                with open(path, 'w') as f:
-                    json.dump(self.saved_chunks, f, indent=4)
-            else:
-                with open(path, 'w') as f:
-                    json.dump(self.words_stats, f, indent=4)
+            save_paths = [
+                "data/processed/chunks.json",
+                "data/processed/index.json"
+            ]
+
+            for path in save_paths:
+                if path.endswith('chunks.json'):
+                    pathh = pathlib.Path(path)
+                    pathh.parent.mkdir(parents=True, exist_ok=True)
+                    with open(path, 'w') as f:
+                        json.dump(self.saved_chunks, f, indent=4)
+                else:
+                    stats = self.words_stats.copy()
+                    stats['hash_number'] = self.get_corpus_hash()
+                    with open(path, 'w') as f:
+                        json.dump(stats, f, indent=4)
+        else:
+            print("loading cache")
+            self.load_index()
+
+    def get_corpus_hash(self):
+        texts = [chunk['text'] for chunk in self.saved_chunks]
+        corpus = json.dumps({
+            "texts": texts,
+            "max_size": self.max_size
+        })
+        return hashlib.sha256(corpus.encode()).hexdigest()
+
+    def corpus_changed(self):
+        index_path = pathlib.Path("data/processed/index.json")
+        chunks_path = pathlib.Path("data/processed/chunks.json")
+        if not index_path.exists() or not chunks_path.exists():
+            return True
+        with open(index_path, "r") as f:
+            saved_hash = json.load(f)["hash_number"]
+        return saved_hash != self.get_corpus_hash()
+
+    def load_index(self):
+        with open("data/processed/chunks.json", "r") as f:
+            self.saved_chunks = json.load(f)
+
+        with open("data/processed/index.json", "r") as f:
+            self.words_stats = json.load(f)

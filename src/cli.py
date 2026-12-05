@@ -23,15 +23,18 @@ class CLI():
         docs_chunks = chunker.chunk_docs() + chunker.chunk_py()
         texts = [text['text'] for text in docs_chunks]
         self.texts = texts
-        indexer = Indexer(texts, docs_chunks)
-        start = time.perf_counter()
-        indexer.average_length()
+        indexer = Indexer(texts, docs_chunks, max_chunk_size)
         indexer.save_index()
 
 
-    def vector_index(self):
-        semantic = Semantic(self.texts)
-        semantic.vector_index()
+    def vector_index(self, max_chunk_size=2000):
+        ingester = Ingester("./data/raw/vllm-0.10.1")
+        files = ingester.find_files()
+        chunker = Chunker(files, max_chunk_size)
+        docs_chunks = chunker.chunk_docs() + chunker.chunk_py()
+        texts = [chunk['text'] for chunk in docs_chunks]
+        semantic = Semantic(texts, max_chunk_size)
+        semantic.save_index()
 
     @staticmethod
     def search(query, k):
