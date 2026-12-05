@@ -5,6 +5,8 @@ from .retrieve import Retrieve
 from .eval import Eval
 from .generate import Answer
 from .datamodels import MinimalSearchResults, StudentSearchResults
+from .semantic import Semantic
+from .hybrid import Hybrid
 import pathlib
 import json
 import time
@@ -14,17 +16,22 @@ class CLI():
     def __init__(self):
         self.search_file = None
 
-    @staticmethod
-    def index(max_chunk_size: int = 2000) -> None:
+    def index(self, max_chunk_size: int = 2000) -> None:
         ingester = Ingester("./data/raw/vllm-0.10.1")
         files = ingester.find_files()
         chunker = Chunker(files, max_chunk_size)
         docs_chunks = chunker.chunk_docs() + chunker.chunk_py()
         texts = [text['text'] for text in docs_chunks]
+        self.texts = texts
         indexer = Indexer(texts, docs_chunks)
         start = time.perf_counter()
         indexer.average_length()
         indexer.save_index()
+
+
+    def vector_index(self):
+        semantic = Semantic(self.texts)
+        semantic.vector_index()
 
     @staticmethod
     def search(query, k):
@@ -60,6 +67,30 @@ class CLI():
         save_path.parent.mkdir(parents=True, exist_ok=True)
         with open(save_directory, "w") as f:
             json.dump(final_results.model_dump(), f, indent=4)
+
+    def semantic_search(self, query, k):
+        with open("data/processed/chunks.json") as f:
+            chunks = json.load(f)
+        texts = [text['text'] for text in chunks]
+        sem = Semantic(texts)
+        ids = list(sem.semantic_search(query, k))
+        for id in ids:
+            infos = chunks[id]['chunk_infos']
+            print(infos['file_path'] + f" [{infos['first_character_index']}:{infos['last_character_index']}]")
+        
+
+    def hybrid_search(self, query, k):
+        with open("data/processed/chunks.json") as f:
+            chunks = json.load(f)
+        texts = [text['text'] for text in chunks]
+        hybr = Hybrid(texts)
+        chunks_ids = hybr.hybrid_ranking(query, k)
+
+        for id in chunks_ids:
+            infos = chunks[id]['chunk_infos']
+            print(infos['file_path'] + f" [{infos['first_character_index']}:{infos['last_character_index']}]")
+
+
 
     def evaluate(self, student_search_results_path, dataset_path):
         self.search_file = student_search_results_path

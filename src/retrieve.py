@@ -23,7 +23,11 @@ class Retrieve():
 
     @staticmethod
     def return_topk(scores, top_k):
-        return sorted(scores, key=scores.get, reverse=True)[:top_k]
+        topk_chunks = sorted(scores, key=scores.get, reverse=True)[:top_k]
+        results = {}
+        for id in topk_chunks:
+            results[id] = scores[id]
+        return results
 
     def lexical_search(self, query: str, k: int):
         en_stem = Stemmer.Stemmer("english")
@@ -57,7 +61,7 @@ class Retrieve():
         return self.return_topk(scores, k)
 
     def return_chunks(self, query, k):
-        topk_chunks = self.lexical_search(query, k)
+        topk_chunks = list(self.lexical_search(query, k))
         saved_chunks = self.index[1]
         strings = []
         
@@ -73,7 +77,7 @@ class Retrieve():
         return strings
 
     def return_chunks_text(self, query, k):
-        topk_chunks = self.lexical_search(query, k)
+        topk_chunks = list(self.lexical_search(query, k))
         saved_chunks = self.index[1]
         strings = []
         

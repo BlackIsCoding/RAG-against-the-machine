@@ -49,8 +49,6 @@ class Indexer():
                     "chunk": i,
                     "tf": tf
                 })
-
-        print("tf and df done")
         return stats
 
 
