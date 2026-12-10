@@ -1,13 +1,25 @@
+
 import json
 import Stemmer
 import bm25s
 
-class Retrieve():
-    def __init__(self):
+from typing import Any, Dict, List, Tuple
+
+
+class Retrieve:
+    """Retrieve relevant chunks using BM25 lexical search."""
+
+    def __init__(self) -> None:
+        """Load the saved index and chunks."""
         self.index = self.load_index()
 
     @staticmethod
-    def load_index():
+    def load_index() -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+        """Load the index statistics and saved chunks.
+
+        Returns:
+            A tuple containing the index dictionary and saved chunks.
+        """
         with open("data/processed/index.json", "r") as f:
             index_save = json.load(f)
         with open("data/processed/chunks.json", "r") as f:
@@ -15,27 +27,70 @@ class Retrieve():
         return index_save, chunks_save
 
     @staticmethod
-    def calculate_bm25(idf, tf, doc_len, avg_len):
+    def calculate_bm25(
+        idf: float,
+        tf: int,
+        doc_len: int,
+        avg_len: float
+    ) -> float:
+        """Calculate the BM25 score for a term in a document.
+
+        Args:
+            idf: Inverse document frequency of the term.
+            tf: Term frequency in the document.
+            doc_len: Length of the document.
+            avg_len: Average document length in the corpus.
+
+        Returns:
+            The BM25 score.
+        """
         k1, b = 1.5, 0.75
         numerator = tf * (k1 + 1)
         denominator = tf + k1 * (1 - b + b * (doc_len / avg_len))
         return idf * (numerator / denominator)
 
     @staticmethod
-    def return_topk(scores, top_k):
-        topk_chunks = sorted(scores, key=scores.get, reverse=True)[:top_k]
+    def return_topk(
+        scores: Dict[int, float],
+        top_k: int
+    ) -> Dict[int, float]:
+        """Return the top-k chunks ordered by descending score.
+
+        Args:
+            scores: Mapping of chunk IDs to their BM25 scores.
+            top_k: Maximum number of results to return.
+
+        Returns:
+            A dictionary containing the top-k chunk IDs and scores.
+        """
+        topk_chunks = sorted(
+            scores, key=lambda chunk_id: scores[chunk_id], reverse=True
+        )[:top_k]
         results = {}
         for id in topk_chunks:
             results[id] = scores[id]
         return results
 
-    def lexical_search(self, query: str, k: int):
+    def lexical_search(
+        self,
+        query: str,
+        k: int
+    ) -> Dict[int, float]:
+        """Retrieve the most relevant chunks for a query using BM25.
+
+        Args:
+            query: The user's search query.
+            k: Maximum number of chunks to retrieve.
+
+        Returns:
+            A dictionary mapping chunk IDs to BM25 scores.
+        """
         en_stem = Stemmer.Stemmer("english")
         tokenized_query = bm25s.tokenize(query, stemmer=en_stem)
         query_words = list(set(tokenized_query.vocab))
         index_save, _ = self.index
 
-        scores = {}
+        scores: Dict[int, float] = {}
 
         for word in query_words:
             if word not in index_save:
@@ -60,30 +115,67 @@ class Retrieve():
                 scores[chunk_id] += score
         return self.return_topk(scores, k)
 
-    def return_chunks(self, query, k):
+    def return_chunks(
+        self,
+        query: str,
+        k: int
+    ) -> List[Dict[str, Any]]:
+        """Return metadata for the top-k retrieved chunks.
+
+        Args:
+            query: The user's search query.
+            k: Maximum number of chunks to retrieve.
+
+        Returns:
+            A list containing the file path and character positions
+            of each retrieved chunk.
+        """
         topk_chunks = list(self.lexical_search(query, k))
         saved_chunks = self.index[1]
         strings = []
-        
+
         for id in topk_chunks:
             chunk_path = saved_chunks[id]['chunk_infos']['file_path']
-            first_char, last_char = saved_chunks[id]['chunk_infos']['first_character_index'], saved_chunks[id]['chunk_infos']['last_character_index']
+            first_char = (
+                saved_chunks[id]['chunk_infos']['first_character_index']
+            )
+            last_char = (
+                saved_chunks[id]['chunk_infos']['last_character_index']
+            )
             strings.append({
                 "file_path": chunk_path,
                 "first_character_index": first_char,
                 "last_character_index": last_char
             })
-        
+
         return strings
 
-    def return_chunks_text(self, query, k):
+    def return_chunks_text(
+        self,
+        query: str,
+        k: int
+    ) -> List[Dict[str, Any]]:
+        """Return metadata and text for the top-k retrieved chunks.
+
+        Args:
+            query: The user's search query.
+            k: Maximum number of chunks to retrieve.
+
+        Returns:
+            A list containing each retrieved chunk's metadata and text.
+        """
         topk_chunks = list(self.lexical_search(query, k))
         saved_chunks = self.index[1]
         strings = []
-        
+
         for id in topk_chunks:
             chunk_path = saved_chunks[id]['chunk_infos']['file_path']
-            first_char, last_char = saved_chunks[id]['chunk_infos']['first_character_index'], saved_chunks[id]['chunk_infos']['last_character_index']
+            first_char = (
+                saved_chunks[id]['chunk_infos']['first_character_index']
+            )
+            last_char = (
+                saved_chunks[id]['chunk_infos']['last_character_index']
+            )
             text = saved_chunks[id]['text']
             strings.append({
                 "file_path": chunk_path,
@@ -91,5 +183,5 @@ class Retrieve():
                 "last_character_index": last_char,
                 "text": text
             })
-        
+
         return strings
