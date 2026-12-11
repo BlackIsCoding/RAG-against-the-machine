@@ -2,6 +2,7 @@
 import json
 import pathlib
 from typing import List, Optional
+from pydantic import ValidationError
 
 from .ingest import Ingester
 from .chunking import Chunker
@@ -43,14 +44,12 @@ class CLI:
         Returns:
             None
         """
-        if 2000 < max_chunk_size <= 0:
-            print("max_chunk_size must be 0 < max_chunk_size <= 2000")
-            exit(1)
+        if max_chunk_size <= 0 or max_chunk_size > 2000:
+            return "max_chunk_size must be 0 < max_chunk_size <= 2000"
         try:
-            ingester = Ingester("./data/raw/vllm-0.10.1")
+            ingester = Ingester("./data/raw")
         except ValueError as e:
-            print(e)
-            exit(1)
+            return e
         files = ingester.find_files()
         empty_files: bool = all(not files[files_type] for files_type in files)
         if empty_files:
@@ -73,16 +72,16 @@ class CLI:
         Returns:
             None
         """
-        if k <= 0:
-            print("k must be > 0")
-            exit(1)
+        if k <= 0 or k > 20:
+            return "k must be 0 < k <= 20"
         if not query:
-            print("empty query is invalid !")
-            exit(1)
+            return "empty query is invalid !"
         try:
             retiever = Retrieve()
         except json.JSONDecodeError:
-            print("the index files are not respecting json format")
+            return "the index files are not respecting json format"
+        except ValueError as e:
+            return e
         strings = retiever.return_chunks(query, k)
         for string in strings:
             print(
@@ -107,11 +106,28 @@ class CLI:
         Returns:
             None
         """
-        if k <= 0:
-            print("k must be a positive number")
+        if k <= 0 or k > 20:
+            return "k must be 0 < k <= 20"
+        if not pathlib.Path(dataset_path).exists():
+            return "the questions file path doesn't exist"
         with open(dataset_path, "r") as f:
-            data = json.load(f)
-            dataset = RagDataset(rag_questions=data['rag_questions'])
+            try:
+                data = json.load(f)
+                if not isinstance(data, dict):
+                    return "the questions file is not a dictionary"
+                dataset = RagDataset(rag_questions=data['rag_questions'])
+            except json.JSONDecodeError:
+                return "The questions json file is malformed"
+            except KeyError:
+                return "the questions file is missing the 'rag_questions' key"
+            except ValidationError as e:
+                return str(e)
+            else:
+                questions: list[str] = [query.question.strip() for query in dataset.rag_questions]
+                valid_questions: bool = all(query for query in questions)
+                if not valid_questions:
+                    return "malformed questions, either empty or all whitespaced"
+
 
         retriever = Retrieve()
         results: list = []

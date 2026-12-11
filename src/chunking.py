@@ -30,8 +30,6 @@ class Chunker:
             A list of chunks containing their metadata and text.
         """
         max_size: int = self.max_size
-        if max_size <= 0:
-            raise ValueError("The max chunk size must be a positive integer !")
         overlap: int = int(max_size * 0.2)
 
         chunks: List[Dict[str, Any]] = []
