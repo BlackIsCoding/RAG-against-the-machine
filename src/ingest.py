@@ -14,6 +14,9 @@ class Ingester:
             reposetry: Path to the repository to inspect.
         """
         self.repo = pathlib.Path(reposetry)
+        if not self.repo.exists():
+            raise ValueError("The corpus path doesn't exist"
+                             ", follow the subject's path")
 
     def find_md_files(self) -> List[str]:
         """Find all Markdown files in the repository.

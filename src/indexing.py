@@ -4,7 +4,6 @@ import bm25s
 import math
 import pathlib
 import json
-import hashlib
 
 from typing import Any, Dict, List
 
@@ -59,7 +58,7 @@ class Indexer:
         en_stem = Stemmer.Stemmer("english")
         tokenized = bm25s.tokenize(chunks, stemmer=en_stem)
         self.chunks = self.reconstruct_chunks(tokenized)
-        words = list(set(tokenized.vocab))
+        words = list(tokenized.vocab)
 
         words_stats: Dict[str, Any] = {}
         for word in words:
@@ -101,7 +100,6 @@ class Indexer:
             stats[word]['idf'] = math.log(
                 1 + (len(self.chunks) - df + 0.5) / (df + 0.5)
             )
-        print("idf done")
         return stats
 
     def average_length(self) -> Dict[str, Any]:
@@ -127,63 +125,20 @@ class Indexer:
         return stats
 
     def save_index(self) -> None:
-        """Save the chunks and index, or load the existing cache."""
-        if self.corpus_changed():
-            print("first run or index changed")
-            self.average_length()
+        """Build and save the chunks and index."""
+        self.average_length()
 
-            save_paths = [
-                "data/processed/chunks.json",
-                "data/processed/index.json"
-            ]
+        save_paths = [
+            "data/processed/chunks.json",
+            "data/processed/index.json"
+        ]
 
-            for path in save_paths:
-                if path.endswith('chunks.json'):
-                    pathh = pathlib.Path(path)
-                    pathh.parent.mkdir(parents=True, exist_ok=True)
-                    with open(path, 'w') as f:
-                        json.dump(self.saved_chunks, f, indent=4)
-                else:
-                    stats = self.words_stats.copy()
-                    stats['hash_number'] = self.get_corpus_hash()
-                    with open(path, 'w') as f:
-                        json.dump(stats, f, indent=4)
-        else:
-            print("loading cache")
-            self.load_index()
-
-    def get_corpus_hash(self) -> str:
-        """Generate a hash representing the indexed corpus.
-
-        Returns:
-            The SHA-256 hash of the chunk texts and maximum chunk size.
-        """
-        texts = [chunk['text'] for chunk in self.saved_chunks]
-        corpus = json.dumps({
-            "texts": texts,
-            "max_size": self.max_size
-        })
-        return hashlib.sha256(corpus.encode()).hexdigest()
-
-    def corpus_changed(self) -> bool:
-        """Check whether the saved corpus differs from the current corpus.
-
-        Returns:
-            True if the index or chunks file is missing or the corpus
-            hash has changed; otherwise False.
-        """
-        index_path = pathlib.Path("data/processed/index.json")
-        chunks_path = pathlib.Path("data/processed/chunks.json")
-        if not index_path.exists() or not chunks_path.exists():
-            return True
-        with open(index_path, "r") as f:
-            saved_hash = json.load(f)["hash_number"]
-        return saved_hash != self.get_corpus_hash()
-
-    def load_index(self) -> None:
-        """Load the saved chunks and index statistics from JSON files."""
-        with open("data/processed/chunks.json", "r") as f:
-            self.saved_chunks = json.load(f)
-
-        with open("data/processed/index.json", "r") as f:
-            self.words_stats = json.load(f)
+        for path in save_paths:
+            if path.endswith('chunks.json'):
+                pathh = pathlib.Path(path)
+                pathh.parent.mkdir(parents=True, exist_ok=True)
+                with open(path, 'w') as f:
+                    json.dump(self.saved_chunks, f, indent=4)
+            else:
+                with open(path, 'w') as f:
+                    json.dump(self.words_stats, f, indent=4)

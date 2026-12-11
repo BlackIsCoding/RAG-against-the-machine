@@ -17,8 +17,6 @@ from .datamodels import (
     RagDataset,
     MinimalSource
 )
-from .semantic import Semantic
-from .hybrid import Hybrid
 
 
 class CLI:
@@ -45,31 +43,24 @@ class CLI:
         Returns:
             None
         """
-        ingester = Ingester("./data/raw/vllm-0.10.1")
+        if 2000 < max_chunk_size <= 0:
+            print("max_chunk_size must be 0 < max_chunk_size <= 2000")
+            exit(1)
+        try:
+            ingester = Ingester("./data/raw/vllm-0.10.1")
+        except ValueError as e:
+            print(e)
+            exit(1)
         files = ingester.find_files()
+        empty_files: bool = all(not files[files_type] for files_type in files)
+        if empty_files:
+            raise ValueError("no .py / .md / .txt files found")
         chunker = Chunker(files, max_chunk_size)
         docs_chunks = chunker.chunk_docs() + chunker.chunk_py()
         texts = [text['text'] for text in docs_chunks]
         self.texts = texts
         indexer = Indexer(texts, docs_chunks, max_chunk_size)
         indexer.save_index()
-
-    def vector_index(self, max_chunk_size: int = 2000) -> None:
-        """Create and save the semantic vector index.
-
-        Args:
-            max_chunk_size: Maximum size of each document chunk.
-
-        Returns:
-            None
-        """
-        ingester = Ingester("./data/raw/vllm-0.10.1")
-        files = ingester.find_files()
-        chunker = Chunker(files, max_chunk_size)
-        docs_chunks = chunker.chunk_docs() + chunker.chunk_py()
-        texts = [chunk['text'] for chunk in docs_chunks]
-        semantic = Semantic(texts, max_chunk_size)
-        semantic.save_index()
 
     @staticmethod
     def search(query: str, k: int) -> None:
@@ -82,7 +73,16 @@ class CLI:
         Returns:
             None
         """
-        retiever = Retrieve()
+        if k <= 0:
+            print("k must be > 0")
+            exit(1)
+        if not query:
+            print("empty query is invalid !")
+            exit(1)
+        try:
+            retiever = Retrieve()
+        except json.JSONDecodeError:
+            print("the index files are not respecting json format")
         strings = retiever.return_chunks(query, k)
         for string in strings:
             print(
@@ -107,6 +107,8 @@ class CLI:
         Returns:
             None
         """
+        if k <= 0:
+            print("k must be a positive number")
         with open(dataset_path, "r") as f:
             data = json.load(f)
             dataset = RagDataset(rag_questions=data['rag_questions'])
@@ -139,56 +141,6 @@ class CLI:
 
         with open(save_directory, "w") as f:
             json.dump(final_results.model_dump(), f, indent=4)
-
-    def semantic_search(self, query: str, k: int) -> None:
-        """Retrieve and display chunks using semantic similarity.
-
-        Args:
-            query: User's search query.
-            k: Number of chunks to retrieve.
-
-        Returns:
-            None
-        """
-        with open("data/processed/chunks.json") as f:
-            chunks = json.load(f)
-
-        texts = [text['text'] for text in chunks]
-        sem = Semantic(texts, 2000)
-        ids = list(sem.semantic_search(query, k))
-
-        for id in ids:
-            infos = chunks[id]['chunk_infos']
-            print(
-                infos['file_path']
-                + f" [{infos['first_character_index']}:"
-                f"{infos['last_character_index']}]"
-            )
-
-    def hybrid_search(self, query: str, k: int) -> None:
-        """Retrieve and display chunks using hybrid ranking.
-
-        Args:
-            query: User's search query.
-            k: Number of chunks to retrieve.
-
-        Returns:
-            None
-        """
-        with open("data/processed/chunks.json") as f:
-            chunks = json.load(f)
-
-        texts = [text['text'] for text in chunks]
-        hybr = Hybrid(texts)
-        chunks_ids = hybr.hybrid_ranking(query, k)
-
-        for id in chunks_ids:
-            infos = chunks[id]['chunk_infos']
-            print(
-                infos['file_path']
-                + f" [{infos['first_character_index']}:"
-                f"{infos['last_character_index']}]"
-            )
 
     def evaluate(
         self,
