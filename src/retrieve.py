@@ -4,7 +4,7 @@ import Stemmer
 import bm25s
 import pathlib
 
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Tuple, Optional
 
 
 class Retrieve:
@@ -12,12 +12,15 @@ class Retrieve:
 
     def __init__(self) -> None:
         """Load the saved index and chunks."""
-        self.index = self.load_index()
-        if not self.index:
+        index = self.load_index()
+        if index is None:
             raise ValueError("index files are not found try to re-index")
+        self.index = index
 
     @staticmethod
-    def load_index() -> Tuple[Dict[str, Any], List[Dict[str, Any]]] | bool:
+    def load_index() -> Optional[
+        Tuple[Dict[str, Any], List[Dict[str, Any]]]
+    ]:
         """Load the index statistics and saved chunks.
 
         Returns:
@@ -28,13 +31,13 @@ class Retrieve:
         index_exist: bool = all(
             pathlib.Path(path).exists() for path in index_paths)
         if not index_exist:
-            return False
+            return None
         with open("data/processed/index.json", "r") as f:
             index_save = json.load(f)
             if not isinstance(index_save, dict):
                 raise TypeError()
         with open("data/processed/chunks.json", "r") as f:
-            chunks_save = json.load(f)           
+            chunks_save = json.load(f)
             if not isinstance(chunks_save, list):
                 raise TypeError()
         return index_save, chunks_save

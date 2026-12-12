@@ -4,6 +4,7 @@ import bm25s
 import math
 import pathlib
 import json
+from tqdm import tqdm
 
 from typing import Any, Dict, List
 
@@ -41,7 +42,7 @@ class Indexer:
         id_to_word = {v: k for k, v in tokenized.vocab.items()}
 
         chunks = []
-        for chunk in tokenized.ids:
+        for chunk in tqdm(tokenized.ids, desc="constructing words"):
             words = [id_to_word[token_id] for token_id in chunk]
             chunks.append(words)
 
@@ -74,7 +75,8 @@ class Indexer:
         """
         stats = self.words_stats
 
-        for i, chunk in enumerate(self.chunks):
+        for i, chunk in enumerate(tqdm(self.chunks,
+                                       desc="calculating tf/df of each term")):
             word_counts: Dict[str, int] = {}
 
             for word in chunk:
@@ -95,7 +97,7 @@ class Indexer:
             Word statistics including their IDF values.
         """
         stats = self.count_tf_df()
-        for word in stats:
+        for word in tqdm(stats, desc="calculating idf score for each term"):
             df = stats[word]['df']
             stats[word]['idf'] = math.log(
                 1 + (len(self.chunks) - df + 0.5) / (df + 0.5)
@@ -110,7 +112,8 @@ class Indexer:
         """
         stats = self.count_idf()
         lenght = 0
-        for chunk in self.chunks:
+        for chunk in tqdm(self.chunks,
+                          desc="calculating total chunks lenght"):
             lenght += len(chunk)
         avgdl = lenght / len(self.chunks) if len(self.chunks) else 0
 

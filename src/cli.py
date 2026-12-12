@@ -3,6 +3,7 @@ import json
 import pathlib
 from typing import List, Optional
 from pydantic import ValidationError
+from tqdm import tqdm
 
 from .ingest import Ingester
 from .chunking import Chunker
@@ -35,7 +36,7 @@ class CLI:
         self.search_file: Optional[str] = None
         self.texts: List[str]
 
-    def index(self, max_chunk_size: int = 2000) -> None:
+    def index(self, max_chunk_size: int = 2000) -> Optional[str]:
         """Ingest, chunk, and index the source documents.
 
         Args:
@@ -49,9 +50,11 @@ class CLI:
         try:
             ingester = Ingester("./data/raw")
         except ValueError as e:
-            return e
+            return str(e)
         files = ingester.find_files()
-        empty_files: bool = all(not files[files_type] for files_type in files)
+        empty_files: bool = all(
+            not files[files_type] for files_type in files
+        )
         if empty_files:
             return "no .py / .md / .txt files found"
         chunker = Chunker(files, max_chunk_size)
@@ -60,9 +63,10 @@ class CLI:
         self.texts = texts
         indexer = Indexer(texts, docs_chunks, max_chunk_size)
         indexer.save_index()
+        return None
 
     @staticmethod
-    def search(query: str, k: int) -> None:
+    def search(query: str, k: int) -> Optional[str]:
         """Retrieve and display the most relevant chunks.
 
         Args:
@@ -81,7 +85,7 @@ class CLI:
         except json.JSONDecodeError:
             return "the index files are not respecting json format"
         except ValueError as e:
-            return e
+            return str(e)
         strings = retiever.return_chunks(query, k)
         for string in strings:
             print(
@@ -89,13 +93,14 @@ class CLI:
                 + f" [{string['first_character_index']}:"
                 f"{string['last_character_index']}]"
             )
+        return None
 
     @staticmethod
     def search_dataset(
         dataset_path: str,
         k: int,
         save_directory: str
-    ) -> None:
+    ) -> Optional[str]:
         """Search all questions in a RAG dataset and save the results.
 
         Args:
@@ -115,7 +120,9 @@ class CLI:
                 data = json.load(f)
                 if not isinstance(data, dict):
                     return "the questions file is not a dictionary"
-                dataset = RagDataset(rag_questions=data['rag_questions'])
+                dataset = RagDataset(
+                    rag_questions=data['rag_questions']
+                )
             except json.JSONDecodeError:
                 return "The questions json file is malformed"
             except KeyError:
@@ -123,26 +130,35 @@ class CLI:
             except ValidationError as e:
                 return str(e)
             else:
-                questions: list[str] = [query.question.strip() for query in dataset.rag_questions]
+                questions: list[str] = [
+                    q.question.strip() for q in dataset.rag_questions
+                ]
                 valid_questions: bool = all(query for query in questions)
                 if not valid_questions:
-                    return "malformed questions, either empty or all whitespaced"
+                    return (
+                        "malformed questions, either empty or all whitespaced"
+                    )
 
         try:
             retriever = Retrieve()
         except json.JSONDecodeError:
             return "malformed indexing files"
         except ValueError as e:
-            return e
+            return str(e)
         except TypeError:
-            return "chunks.json must be a list / index.json must be a dictionary"
+            return (
+                "chunks.json must be a list / index.json must be a dictionary"
+            )
 
         results: list = []
 
-        for question in dataset.rag_questions:
+        for question in tqdm(
+            dataset.rag_questions,
+            desc="searching dataset questions"):
             result = retriever.return_chunks(question.question, k)
             sources: list[MinimalSource] = [
-                MinimalSource(**res) for res in result]
+                MinimalSource(**res) for res in result
+            ]
             result_obj = MinimalSearchResults(
                 question_id=question.question_id,
                 question=question.question,
@@ -155,15 +171,20 @@ class CLI:
             k=k
         )
         if 'docs' in dataset_path:
-            save_directory = save_directory + '/dataset_docs_search.json'
+            save_directory = (
+                save_directory + '/dataset_docs_search.json'
+            )
         else:
-            save_directory = save_directory + '/dataset_code_search.json'
+            save_directory = (
+                save_directory + '/dataset_code_search.json'
+            )
 
         save_path = pathlib.Path(save_directory)
         save_path.parent.mkdir(parents=True, exist_ok=True)
 
         with open(save_directory, "w") as f:
             json.dump(final_results.model_dump(), f, indent=4)
+        return None
 
     def evaluate(
         self,
@@ -188,9 +209,11 @@ class CLI:
             ground_truth = json.load(f)
 
         eval = Eval()
-        print(f"Recall5 -> {eval.evaluate(search_output, ground_truth):.2f}%")
+        print(
+            f"Recall5 -> {eval.evaluate(search_output, ground_truth):.2f}%"
+        )
 
-    def answer(self, query: str, k: int) -> None:
+    def answer(self, query: str, k: int) -> Optional[str]:
         """Generate and display an answer to a user query.
 
         Args:
@@ -204,7 +227,16 @@ class CLI:
         str_q = query.strip()
         if not str_q:
             return "invalid query"
-        retriever = Retrieve()
+        try:
+            retriever = Retrieve()
+        except json.JSONDecodeError:
+            return "malformed indexing files"
+        except ValueError as e:
+            return str(e)
+        except TypeError:
+            return (
+                "chunks.json must be a list / index.json must be a dictionary"
+            )
         chunks_text = retriever.return_chunks_text(query, k)
         texts = [chunk['text'] for chunk in chunks_text]
 
@@ -212,14 +244,14 @@ class CLI:
             return "no informations found"
 
         generator = Answer()
-        print("about to")
         print(generator.generate_answer(query, texts))
+        return None
 
     @staticmethod
     def answer_dataset(
         student_search_results_path: str,
         save_directory: str
-    ) -> None:
+    ) -> Optional[str]:
         """Generate answers for a dataset of previously retrieved questions.
 
         Args:
@@ -236,7 +268,9 @@ class CLI:
             try:
                 search_output = json.load(f)
                 if not isinstance(search_output, dict):
-                    return "the search results file content must be a dictionary"
+                    return (
+                        "the search results file content must be a dictionary"
+                    )
             except json.JSONDecodeError:
                 return "the search results file is malformed json file"
 
@@ -244,7 +278,10 @@ class CLI:
             k = search_output['k']
             search_output = search_output['search_results']
         except KeyError:
-            return "the search results file is missing one of the k / search_results keys"
+            return (
+                "the search results file is missing one of the "
+                "k / search_results keys"
+            )
 
         retriever = Retrieve()
         generator = Answer()
@@ -253,7 +290,8 @@ class CLI:
             k=k
         )
 
-        for question_result in search_output:
+        for question_result in tqdm(
+            search_output, desc="answering questions"):
             question = question_result['question']
             chunks_text = retriever.return_chunks_text(question, k)
             texts = [chunk['text'] for chunk in chunks_text]
@@ -279,3 +317,4 @@ class CLI:
 
         with open(save_directory, 'w') as f:
             json.dump(answer_to_dump.model_dump(), f, indent=4)
+        return None

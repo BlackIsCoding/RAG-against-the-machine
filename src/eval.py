@@ -1,5 +1,6 @@
 
 from typing import Any, Dict, List
+from tqdm import tqdm
 
 
 class Eval:
@@ -81,7 +82,8 @@ class Eval:
         """
         count = 0
         for i, question in enumerate(
-            ground_truth_dataset['rag_questions']
+            tqdm(ground_truth_dataset['rag_questions'],
+                 desc="evaluating questions resources")
         ):
             gt_chunk = question['sources'][0]
             retv_chunks = (
