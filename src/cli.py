@@ -53,7 +53,7 @@ class CLI:
         files = ingester.find_files()
         empty_files: bool = all(not files[files_type] for files_type in files)
         if empty_files:
-            raise ValueError("no .py / .md / .txt files found")
+            return "no .py / .md / .txt files found"
         chunker = Chunker(files, max_chunk_size)
         docs_chunks = chunker.chunk_docs() + chunker.chunk_py()
         texts = [text['text'] for text in docs_chunks]
@@ -128,8 +128,15 @@ class CLI:
                 if not valid_questions:
                     return "malformed questions, either empty or all whitespaced"
 
+        try:
+            retriever = Retrieve()
+        except json.JSONDecodeError:
+            return "malformed indexing files"
+        except ValueError as e:
+            return e
+        except TypeError:
+            return "chunks.json must be a list / index.json must be a dictionary"
 
-        retriever = Retrieve()
         results: list = []
 
         for question in dataset.rag_questions:
@@ -193,15 +200,19 @@ class CLI:
         Returns:
             None
         """
+
+        str_q = query.strip()
+        if not str_q:
+            return "invalid query"
         retriever = Retrieve()
         chunks_text = retriever.return_chunks_text(query, k)
         texts = [chunk['text'] for chunk in chunks_text]
 
         if not texts:
-            print("no informations found")
-            exit(1)
+            return "no informations found"
 
         generator = Answer()
+        print("about to")
         print(generator.generate_answer(query, texts))
 
     @staticmethod
@@ -218,11 +229,22 @@ class CLI:
         Returns:
             None
         """
+        student_path = pathlib.Path(student_search_results_path)
+        if not student_path.exists():
+            return "the student search path doesn't exist"
         with open(student_search_results_path) as f:
-            search_output = json.load(f)
+            try:
+                search_output = json.load(f)
+                if not isinstance(search_output, dict):
+                    return "the search results file content must be a dictionary"
+            except json.JSONDecodeError:
+                return "the search results file is malformed json file"
 
-        k = search_output['k']
-        search_output = search_output['search_results']
+        try:
+            k = search_output['k']
+            search_output = search_output['search_results']
+        except KeyError:
+            return "the search results file is missing one of the k / search_results keys"
 
         retriever = Retrieve()
         generator = Answer()

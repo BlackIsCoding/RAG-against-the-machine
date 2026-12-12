@@ -13,12 +13,14 @@ class Answer:
         Loads the Qwen3-0.6B tokenizer and model from Hugging Face.
         """
         self.model_name = "Qwen/Qwen3-0.6B"
+        print("about to import")
         self.tokenizer = AutoTokenizer.from_pretrained(self.model_name)
         self.model = AutoModelForCausalLM.from_pretrained(
             self.model_name,
             torch_dtype="auto",
             device_map="auto"
         )
+        print("done importing")
 
     def generate_answer(
         self,

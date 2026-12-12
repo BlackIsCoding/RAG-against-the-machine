@@ -31,8 +31,12 @@ class Retrieve:
             return False
         with open("data/processed/index.json", "r") as f:
             index_save = json.load(f)
+            if not isinstance(index_save, dict):
+                raise TypeError()
         with open("data/processed/chunks.json", "r") as f:
-            chunks_save = json.load(f)
+            chunks_save = json.load(f)           
+            if not isinstance(chunks_save, list):
+                raise TypeError()
         return index_save, chunks_save
 
     @staticmethod
