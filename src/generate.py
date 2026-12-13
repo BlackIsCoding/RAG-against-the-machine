@@ -41,7 +41,8 @@ class Answer:
                 "content": (
                     "You do answer the questions"
                     "based on the provided resources, "
-                    "if the answer isn't there just say that you"
+                    "if the answer isn't there return 'no infromations found'"
+                    "even if the questions are straight forward"
                     "don't have enough informations and stop, "
                     f"the provided resources are : {retrieved_sources}"
                 )

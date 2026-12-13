@@ -17,6 +17,26 @@ The system is divided into several main stages:
 
 The project aims to understand and implement the fundamental concepts behind RAG systems, from document processing and information retrieval to context-based answer generation and performance evaluation.
 
+## Instructions
+
+### 1. Install
+
+Run the following command to install `uv` and synchronize the project dependencies:
+
+```bash
+make install
+```
+
+### 2. Run
+
+Display the available commands and instructions for using the system:
+
+```bash
+make run
+```
+
+This displays a manual explaining the available CLI commands and how to use them.
+
 # Resources
 
 ## Articles and References
@@ -93,6 +113,17 @@ After calculating the scores, chunks are sorted in descending order of relevance
 
 The BM25 index is built during indexing and saved for subsequent retrieval operations.
 
+## Performance
+
+The retrieval system was evaluated using **Recall@5** on two datasets:
+
+| Dataset | Recall@5 |
+|---|---:|
+| Documentation | 87% |
+| Code | 55% |
+
+These results measure the system's ability to retrieve relevant chunks within the top 5 results.
+
 # Design Decisions
 
 Several technical decisions were made during development to keep the system efficient, understandable, and suitable for local execution.
@@ -122,3 +153,46 @@ During development, several challenges were encountered:
 - **Data validation:** Ensuring that datasets followed the expected structure required handling missing fields, invalid UUIDs, malformed JSON files, and empty questions. Pydantic models and exception handling were used to validate incoming data.
 
 - **Local language model integration:** Running a language model locally introduced challenges related to model loading, tokenization, and context-window limitations. These were addressed by using Hugging Face Transformers and checking input size before generation.
+
+## Example usage
+
+The following example demonstrates how to build the index, retrieve relevant chunks from a dataset, evaluate the retrieval results, and generate answers.
+
+### 1. Build the index
+
+Create the index using a chunk size of `2000`:
+
+```bash
+uv run python3 -m src index 2000
+```
+
+### 2. Search the dataset
+
+Retrieve the top 5 relevant chunks for each question in the public dataset and save the results in the `output` directory:
+
+```bash
+uv run python3 -m src search_dataset \
+    /home/akoudri/Projects/rag/datasets_public/public/UnansweredQuestions/dataset_docs_public.json \
+    5 \
+    output
+```
+
+### 3. Evaluate the search results
+
+Evaluate the retrieved results against the public dataset:
+
+```bash
+uv run python3 -m src evaluate \
+    /home/akoudri/Projects/rag/output/dataset_docs_search.json \
+    /home/akoudri/Projects/rag/datasets_public/public/AnsweredQuestions/dataset_docs_public.json
+```
+
+### 4. Generate answers
+
+Generate answers using the previously retrieved search results and save them in the `output` directory:
+
+```bash
+uv run python3 -m src answer_dataset \
+    /home/akoudri/Projects/rag/output/datast_docs_search.json \
+    output
+```

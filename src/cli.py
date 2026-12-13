@@ -3,7 +3,6 @@ import json
 import pathlib
 from typing import List, Optional
 from pydantic import ValidationError
-from tqdm import tqdm
 
 from .ingest import Ingester
 from .chunking import Chunker
@@ -45,6 +44,8 @@ class CLI:
         Returns:
             None
         """
+        if isinstance(max_chunk_size, bool):
+            return "provide a value to max_chunk_size , boolean declined"
         if max_chunk_size <= 0 or max_chunk_size > 2000:
             return "max_chunk_size must be 0 < max_chunk_size <= 2000"
         try:
@@ -63,7 +64,6 @@ class CLI:
         self.texts = texts
         indexer = Indexer(texts, docs_chunks, max_chunk_size)
         indexer.save_index()
-        return None
 
     @staticmethod
     def search(query: str, k: int) -> Optional[str]:
@@ -93,7 +93,6 @@ class CLI:
                 + f" [{string['first_character_index']}:"
                 f"{string['last_character_index']}]"
             )
-        return None
 
     @staticmethod
     def search_dataset(
@@ -152,9 +151,7 @@ class CLI:
 
         results: list = []
 
-        for question in tqdm(
-            dataset.rag_questions,
-            desc="searching dataset questions"):
+        for question in dataset.rag_questions:
             result = retriever.return_chunks(question.question, k)
             sources: list[MinimalSource] = [
                 MinimalSource(**res) for res in result
@@ -184,7 +181,6 @@ class CLI:
 
         with open(save_directory, "w") as f:
             json.dump(final_results.model_dump(), f, indent=4)
-        return None
 
     def evaluate(
         self,
@@ -223,7 +219,8 @@ class CLI:
         Returns:
             None
         """
-
+        if k <= 0 or k > 20:
+            return "k must be 0 > k <= 20"
         str_q = query.strip()
         if not str_q:
             return "invalid query"
@@ -245,7 +242,6 @@ class CLI:
 
         generator = Answer()
         print(generator.generate_answer(query, texts))
-        return None
 
     @staticmethod
     def answer_dataset(
@@ -277,6 +273,10 @@ class CLI:
         try:
             k = search_output['k']
             search_output = search_output['search_results']
+            questions = [q['question'].strip() for q in search_output]
+            valid = all(q for q in questions)
+            if not valid:
+                return "invalid questions either empty or all whitespaced"
         except KeyError:
             return (
                 "the search results file is missing one of the "
@@ -290,8 +290,7 @@ class CLI:
             k=k
         )
 
-        for question_result in tqdm(
-            search_output, desc="answering questions"):
+        for question_result in search_output:
             question = question_result['question']
             chunks_text = retriever.return_chunks_text(question, k)
             texts = [chunk['text'] for chunk in chunks_text]
@@ -317,4 +316,16 @@ class CLI:
 
         with open(save_directory, 'w') as f:
             json.dump(answer_to_dump.model_dump(), f, indent=4)
-        return None
+    
+    @staticmethod
+    def manuel():
+        command = ['Man to follow :',
+        'source redirect.sh (for redirecting heavy size things to goinfre)',
+        'uv run python3 -m src index --max_chunk_size <int>',
+        'uv run python3 -m src search <query> --k <int>',
+        'uv run python3 -m src search_dataset --dataset_path <path> --k <int> --save_directory <dir>',
+        'uv run python3 -m src answer <query> --k <int>', 
+        'uv run python3 -m src answer_dataset --student_search_results_path <path> --save_directory <dir>',
+        'uv run python3 -m evaluate --student_search_results_path <path> --dataset_path <path>']
+        concatenate = '\n'.join(command)
+        return concatenate
