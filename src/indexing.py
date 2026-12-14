@@ -1,3 +1,4 @@
+"""BM25 index construction and persistence."""
 
 import Stemmer
 import bm25s
@@ -26,9 +27,9 @@ class Indexer:
             max_size: Maximum chunk size used by the chunker.
         """
         self.chunks: List[Any] = chunks
-        self.saved_chunks = chunks_infos
-        self.words_stats = self.tokenize_chunks()
-        self.max_size = max_size
+        self.saved_chunks: List[Dict[str, Any]] = chunks_infos
+        self.words_stats: Dict[str, Any] = self.tokenize_chunks()
+        self.max_size: int = max_size
 
     def reconstruct_chunks(self, tokenized: Any) -> List[List[str]]:
         """Reconstruct tokenized chunks using their vocabulary IDs.
@@ -39,11 +40,13 @@ class Indexer:
         Returns:
             A list of chunks containing their reconstructed tokens.
         """
-        id_to_word = {v: k for k, v in tokenized.vocab.items()}
+        id_to_word: Dict[int, str] = {
+            v: k for k, v in tokenized.vocab.items()
+        }
 
-        chunks = []
+        chunks: List[List[str]] = []
         for chunk in tqdm(tokenized.ids, desc="constructing words"):
-            words = [id_to_word[token_id] for token_id in chunk]
+            words: List[str] = [id_to_word[token_id] for token_id in chunk]
             chunks.append(words)
 
         return chunks
@@ -55,11 +58,11 @@ class Indexer:
             A dictionary containing each word's document frequency
             and appearance information.
         """
-        chunks = self.chunks
-        en_stem = Stemmer.Stemmer("english")
-        tokenized = bm25s.tokenize(chunks, stemmer=en_stem)
+        chunks: List[Any] = self.chunks
+        en_stem: Any = Stemmer.Stemmer("english")
+        tokenized: Any = bm25s.tokenize(chunks, stemmer=en_stem)
         self.chunks = self.reconstruct_chunks(tokenized)
-        words = list(tokenized.vocab)
+        words: List[str] = list(tokenized.vocab)
 
         words_stats: Dict[str, Any] = {}
         for word in words:
@@ -73,7 +76,7 @@ class Indexer:
             Word statistics containing document frequencies and
             each word's frequency in individual chunks.
         """
-        stats = self.words_stats
+        stats: Dict[str, Any] = self.words_stats
 
         for i, chunk in enumerate(tqdm(self.chunks,
                                        desc="calculating tf/df of each term")):
@@ -96,11 +99,11 @@ class Indexer:
         Returns:
             Word statistics including their IDF values.
         """
-        stats = self.count_tf_df()
+        stats: Dict[str, Any] = self.count_tf_df()
         for word in tqdm(stats, desc="calculating idf score for each term"):
-            df = stats[word]['df']
+            df: int = stats[word]['df']
             stats[word]['idf'] = math.log(
-                1 + (len(self.chunks) - df + 0.5) / (df + 0.5)
+                1 + (len(self.chunks) - df) / df
             )
         return stats
 
@@ -110,12 +113,12 @@ class Indexer:
         Returns:
             Word statistics with document lengths and corpus information.
         """
-        stats = self.count_idf()
-        lenght = 0
+        stats: Dict[str, Any] = self.count_idf()
+        lenght: int = 0
         for chunk in tqdm(self.chunks,
                           desc="calculating total chunks lenght"):
             lenght += len(chunk)
-        avgdl = lenght / len(self.chunks) if len(self.chunks) else 0
+        avgdl: float = lenght / len(self.chunks) if len(self.chunks) else 0
 
         document_lengths: List[int] = []
         for chunk in self.chunks:
@@ -128,17 +131,21 @@ class Indexer:
         return stats
 
     def save_index(self) -> None:
-        """Build and save the chunks and index."""
+        """Build and save the chunks and index.
+
+        Returns:
+            None
+        """
         self.average_length()
 
-        save_paths = [
+        save_paths: List[str] = [
             "data/processed/chunks.json",
             "data/processed/index.json"
         ]
 
         for path in save_paths:
             if path.endswith('chunks.json'):
-                pathh = pathlib.Path(path)
+                pathh: pathlib.Path = pathlib.Path(path)
                 pathh.parent.mkdir(parents=True, exist_ok=True)
                 with open(path, 'w') as f:
                     json.dump(self.saved_chunks, f, indent=4)

@@ -1,3 +1,4 @@
+"""Answer generation with a Qwen language model."""
 
 from transformers import AutoTokenizer, AutoModelForCausalLM
 from transformers.tokenization_utils_base import BatchEncoding
@@ -12,9 +13,9 @@ class Answer:
 
         Loads the Qwen3-0.6B tokenizer and model from Hugging Face.
         """
-        self.model_name = "Qwen/Qwen3-0.6B"
-        self.tokenizer = AutoTokenizer.from_pretrained(self.model_name)
-        self.model = AutoModelForCausalLM.from_pretrained(
+        self.model_name: str = "Qwen/Qwen3-0.6B"
+        self.tokenizer: Any = AutoTokenizer.from_pretrained(self.model_name)
+        self.model: Any = AutoModelForCausalLM.from_pretrained(
             self.model_name,
             torch_dtype="auto",
             device_map="auto"
@@ -34,8 +35,8 @@ class Answer:
         Returns:
             The generated answer, or a context-window error message.
         """
-        context_window = 32768
-        messages: list = [
+        context_window: int = 32768
+        messages: list[dict[str, str]] = [
             {
                 "role": "system",
                 "content": (
@@ -52,7 +53,7 @@ class Answer:
                 "content": question
             }
         ]
-        inputs = cast(
+        inputs: BatchEncoding = cast(
             BatchEncoding,
             self.tokenizer.apply_chat_template(
                 messages,
@@ -67,7 +68,7 @@ class Answer:
         if inputs['input_ids'].shape[-1] + 250 > context_window:
             return "Context window exceeded"
 
-        outputs = cast(Any, self.model).generate(
+        outputs: Any = cast(Any, self.model).generate(
             **inputs,
             max_new_tokens=250,
             do_sample=False

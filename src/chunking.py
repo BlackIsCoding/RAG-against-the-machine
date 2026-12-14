@@ -1,5 +1,8 @@
+"""Split source files into chunks for indexing."""
+
 from typing import Any, Dict, List
 from .datamodels import MinimalSource
+from tqdm import tqdm
 
 
 class Chunker:
@@ -13,8 +16,8 @@ class Chunker:
             files: Dictionary containing file paths grouped by extension.
             max_size: Maximum number of characters per chunk.
         """
-        self.files = files
-        self.max_size = max_size
+        self.files: Dict[str, List[str]] = files
+        self.max_size: int = max_size
 
     def hard_size(
         self, content: str, file_path: str, offset: int = 0
@@ -52,7 +55,7 @@ class Chunker:
         """
         files: List[str] = self.files['txt'] + self.files['md']
         chunks: List[Dict[str, Any]] = []
-        for file in files:
+        for file in tqdm(files, desc="chunking docs files"):
             with open(file) as f:
                 content: str = f.read()
                 chunks.extend(self.hard_size(content, file))
@@ -127,7 +130,7 @@ class Chunker:
         files: List[str] = self.files['py']
         chunks: List[Dict[str, Any]] = []
 
-        for file in files:
+        for file in tqdm(files, desc="chunking python files"):
             with open(file) as f:
                 content: str = f.read()
             chunks.extend(self.structure_aware(content, file))

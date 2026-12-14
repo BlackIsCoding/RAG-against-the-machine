@@ -1,3 +1,4 @@
+"""Discovery of supported source files in a repository."""
 
 import pathlib
 
@@ -13,7 +14,7 @@ class Ingester:
         Args:
             reposetry: Path to the repository to inspect.
         """
-        self.repo = pathlib.Path(reposetry)
+        self.repo: pathlib.Path = pathlib.Path(reposetry)
         if not self.repo.exists():
             raise ValueError("The corpus path doesn't exist"
                              ", follow the subject's path")
@@ -24,7 +25,7 @@ class Ingester:
         Returns:
             A list of paths to Markdown files.
         """
-        repo = self.repo
+        repo: pathlib.Path = self.repo
         return [
             str(file) for file in repo.rglob("*.md") if file.is_file()
         ]
@@ -35,7 +36,7 @@ class Ingester:
         Returns:
             A list of paths to text files.
         """
-        repo = self.repo
+        repo: pathlib.Path = self.repo
         return [
             str(file) for file in repo.rglob("*.txt") if file.is_file()
         ]
@@ -46,7 +47,7 @@ class Ingester:
         Returns:
             A list of paths to Python files.
         """
-        repo = self.repo
+        repo: pathlib.Path = self.repo
         return [
             str(file) for file in repo.rglob("*.py") if file.is_file()
         ]

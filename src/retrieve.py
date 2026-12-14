@@ -1,3 +1,4 @@
+"""BM25 retrieval of chunks from the saved index."""
 
 import json
 import Stemmer
@@ -12,10 +13,12 @@ class Retrieve:
 
     def __init__(self) -> None:
         """Load the saved index and chunks."""
-        index = self.load_index()
+        index: Optional[
+            Tuple[Dict[str, Any], List[Dict[str, Any]]]
+        ] = self.load_index()
         if index is None:
             raise ValueError("index files are not found try to re-index")
-        self.index = index
+        self.index: Tuple[Dict[str, Any], List[Dict[str, Any]]] = index
 
     @staticmethod
     def load_index() -> Optional[
@@ -33,11 +36,11 @@ class Retrieve:
         if not index_exist:
             return None
         with open("data/processed/index.json", "r") as f:
-            index_save = json.load(f)
+            index_save: Any = json.load(f)
             if not isinstance(index_save, dict):
                 raise TypeError()
         with open("data/processed/chunks.json", "r") as f:
-            chunks_save = json.load(f)
+            chunks_save: Any = json.load(f)
             if not isinstance(chunks_save, list):
                 raise TypeError()
         return index_save, chunks_save
@@ -60,9 +63,11 @@ class Retrieve:
         Returns:
             The BM25 score.
         """
+        k1: float
+        b: float
         k1, b = 1.5, 0.75
-        numerator = tf * (k1 + 1)
-        denominator = tf + k1 * (1 - b + b * (doc_len / avg_len))
+        numerator: float = tf * (k1 + 1)
+        denominator: float = tf + k1 * (1 - b + b * (doc_len / avg_len))
         return idf * (numerator / denominator)
 
     @staticmethod
@@ -79,10 +84,10 @@ class Retrieve:
         Returns:
             A dictionary containing the top-k chunk IDs and scores.
         """
-        topk_chunks = sorted(
+        topk_chunks: List[int] = sorted(
             scores, key=lambda chunk_id: scores[chunk_id], reverse=True
         )[:top_k]
-        results = {}
+        results: Dict[int, float] = {}
         for id in topk_chunks:
             results[id] = scores[id]
         return results
@@ -101,9 +106,10 @@ class Retrieve:
         Returns:
             A dictionary mapping chunk IDs to BM25 scores.
         """
-        en_stem = Stemmer.Stemmer("english")
-        tokenized_query = bm25s.tokenize(query, stemmer=en_stem)
-        query_words = list(set(tokenized_query.vocab))
+        en_stem: Any = Stemmer.Stemmer("english")
+        tokenized_query: Any = bm25s.tokenize(query, stemmer=en_stem)
+        query_words: List[str] = list(set(tokenized_query.vocab))
+        index_save: Dict[str, Any]
         index_save, _ = self.index
 
         scores: Dict[int, float] = {}
@@ -112,13 +118,13 @@ class Retrieve:
             if word not in index_save:
                 continue
 
-            word_info = index_save[word]
+            word_info: Dict[str, Any] = index_save[word]
 
             for chunk in word_info['apperance']:
-                chunk_id = chunk['chunk']
-                chunk_tf = chunk['tf']
+                chunk_id: int = chunk['chunk']
+                chunk_tf: int = chunk['tf']
 
-                score = self.calculate_bm25(
+                score: float = self.calculate_bm25(
                     word_info['idf'],
                     chunk_tf,
                     index_save['document_lengths'][chunk_id],
@@ -146,16 +152,16 @@ class Retrieve:
             A list containing the file path and character positions
             of each retrieved chunk.
         """
-        topk_chunks = list(self.lexical_search(query, k))
-        saved_chunks = self.index[1]
-        strings = []
+        topk_chunks: List[int] = list(self.lexical_search(query, k))
+        saved_chunks: List[Dict[str, Any]] = self.index[1]
+        strings: List[Dict[str, Any]] = []
 
         for id in topk_chunks:
-            chunk_path = saved_chunks[id]['chunk_infos']['file_path']
-            first_char = (
+            chunk_path: str = saved_chunks[id]['chunk_infos']['file_path']
+            first_char: int = (
                 saved_chunks[id]['chunk_infos']['first_character_index']
             )
-            last_char = (
+            last_char: int = (
                 saved_chunks[id]['chunk_infos']['last_character_index']
             )
             strings.append({
@@ -180,19 +186,19 @@ class Retrieve:
         Returns:
             A list containing each retrieved chunk's metadata and text.
         """
-        topk_chunks = list(self.lexical_search(query, k))
-        saved_chunks = self.index[1]
-        strings = []
+        topk_chunks: List[int] = list(self.lexical_search(query, k))
+        saved_chunks: List[Dict[str, Any]] = self.index[1]
+        strings: List[Dict[str, Any]] = []
 
         for id in topk_chunks:
-            chunk_path = saved_chunks[id]['chunk_infos']['file_path']
-            first_char = (
+            chunk_path: str = saved_chunks[id]['chunk_infos']['file_path']
+            first_char: int = (
                 saved_chunks[id]['chunk_infos']['first_character_index']
             )
-            last_char = (
+            last_char: int = (
                 saved_chunks[id]['chunk_infos']['last_character_index']
             )
-            text = saved_chunks[id]['text']
+            text: str = saved_chunks[id]['text']
             strings.append({
                 "file_path": chunk_path,
                 "first_character_index": first_char,

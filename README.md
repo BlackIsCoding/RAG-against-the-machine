@@ -113,7 +113,7 @@ After calculating the scores, chunks are sorted in descending order of relevance
 
 The BM25 index is built during indexing and saved for subsequent retrieval operations.
 
-## Performance
+## Performance analysis
 
 The retrieval system was evaluated using **Recall@5** on two datasets:
 

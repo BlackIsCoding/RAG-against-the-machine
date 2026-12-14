@@ -1,3 +1,4 @@
+"""Recall evaluation of retrieved sources against ground truth."""
 
 from typing import Any, Dict, List
 from tqdm import tqdm
@@ -20,7 +21,7 @@ class Eval:
         Returns:
             The intersection over union score, between 0.0 and 1.0.
         """
-        intersection = max(
+        intersection: int = max(
             0,
             min(
                 reference['last_character_index'],
@@ -30,7 +31,7 @@ class Eval:
                 chunk['first_character_index']
             )
         )
-        union = max(
+        union: int = max(
             reference['last_character_index'],
             chunk['last_character_index']
         ) - min(
@@ -58,7 +59,7 @@ class Eval:
         for chunk in chunks:
             if reference['file_path'] != chunk['file_path']:
                 continue
-            iou = self.compute_iou(reference, chunk)
+            iou: float = self.compute_iou(reference, chunk)
             if iou >= 0.05:
                 return True
         return False
@@ -80,13 +81,13 @@ class Eval:
             The percentage of questions with at least
             one matching retrieved chunk.
         """
-        count = 0
+        count: int = 0
         for i, question in enumerate(
             tqdm(ground_truth_dataset['rag_questions'],
                  desc="evaluating questions resources")
         ):
-            gt_chunk = question['sources'][0]
-            retv_chunks = (
+            gt_chunk: Dict[str, Any] = question['sources'][0]
+            retv_chunks: List[Dict[str, Any]] = (
                 retrieved_sources['search_results'][i]['retrieved_sources']
             )
             if self.check_chunks(gt_chunk, retv_chunks):
