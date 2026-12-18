@@ -5,6 +5,9 @@ install:
 run:
 	@uv run python3 -m src manuel
 
+debug:
+	@uv run python3 -m pdb src/__main__.py manuel
+
 clean:
 	@rm -rf .mypy_cache src/__pycache__
 

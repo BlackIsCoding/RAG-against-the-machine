@@ -119,8 +119,8 @@ The retrieval system was evaluated using **Recall@5** on two datasets:
 
 | Dataset | Recall@5 |
 |---|---:|
-| Documentation | 87% |
-| Code | 55% |
+| Documentation | 88% |
+| Code | 56% |
 
 These results measure the system's ability to retrieve relevant chunks within the top 5 results.
 
